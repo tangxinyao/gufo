@@ -109,6 +109,21 @@ let
   versionLabel = if releaseVersion == null then "development" else releaseVersion;
   packageVersion =
     if releaseVersion == null then "0-unstable-${revision}" else releaseVersion;
+  # The pinned ROCm (therock) clang links CMake's HIP compiler probe against
+  # the host's /lib/x86_64-linux-gnu/Scrt1.o instead of the Nix glibc, so the
+  # sandbox rejects the impure path and enable_language(HIP) fails. Wrap it
+  # with the same `-B<glibc>/lib` the nixpkgs clang wrapper applies
+  # (its nix-support/libc-crt1-cflags), so the crt startup files resolve
+  # inside the store. The `clang` symlink is the CMAKE_HIP_COMPILER; the
+  # wrapper execs the real clang for compile and link alike.
+  hipCompiler = runCommand "gufo-hip-clang" {
+    nativeBuildInputs = [ makeWrapper ];
+  } ''
+    mkdir -p "$out/bin"
+    makeWrapper ${rocmPackages.llvm.clang}/bin/clang "$out/bin/clang" \
+      --add-flags "-B${stdenv.cc.libc}/lib"
+    ln -s "$out/bin/clang" "$out/bin/clang++"
+  '';
   # The CI timing baseline builds an older revision with this definition.
   # Revisions before model extensions have no extensions.lock, keep the eval
   # fixture under the DeepSeek tests and report no extension selection.
@@ -242,7 +257,7 @@ stdenv.mkDerivation ({
     "-DGUFO_REVISION=${revision}"
     "-DGUFO_FFMPEG_EXECUTABLE=${ffmpeg-headless}/bin/ffmpeg"
     "-DGUFO_FFPROBE_EXECUTABLE=${ffmpeg-headless}/bin/ffprobe"
-    "-DCMAKE_HIP_COMPILER=${rocmPackages.llvm.clang}/bin/clang"
+    "-DCMAKE_HIP_COMPILER=${hipCompiler}/bin/clang"
     "-DCMAKE_HIP_ARCHITECTURES=${lib.concatStringsSep ";" gpuTargets}"
     # Shipped packages carry no DWARF in GPU code objects; the checked one
     # keeps it, like the gpu-test preset.
