@@ -30,6 +30,7 @@ class GenerateInfrastructureTest(unittest.TestCase):
             "deepseek41flash",
             "embedding_gemma2",
             "inkling2",
+            "ling32_air",
             "loom",
             "minimax_h3",
             "nemochonk_nano",

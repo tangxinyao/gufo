@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "name": "ling32_air",
+  "target": "gufo_ling32_air",
+  "kind": "static",
+  "purpose": "Ling-3.2-air (bailingmoe3) host tier: metadata parsing, strict GGUF tensor binding, probe and the F32 CPU reference forward path (KDA, gated MLA + M-RoPE/YaRN, grouped-top-k MoE, MTP layer).",
+  "consumers": []
+}

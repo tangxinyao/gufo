@@ -1,0 +1,380 @@
+{
+  "schema": 1,
+  "name": "ling32_air",
+  "version": "0.1.0",
+  "api_version": ">= 0.3.90",
+  "entry": "ling32_air_register",
+  "registration_target": "gufo_ling32_air",
+  "depends": [],
+  "platforms": [
+    "linux",
+    "windows"
+  ],
+  "providers": [
+    {
+      "id": "ling32-air-q4",
+      "capability": "text_generation",
+      "keys": [
+        "gguf:bailingmoe3"
+      ],
+      "model_ids": [
+        "ling32-air-q4"
+      ],
+      "target": "gufo_ling32_air_hip",
+      "entry": "ling32_air_provider_register"
+    }
+  ],
+  "targets": {
+    "gufo_ling32_air": {
+      "requires": []
+    },
+    "gufo_ling32_air_hip": {
+      "requires": [
+        "hip"
+      ]
+    },
+    "ling32_probe_test": {
+      "requires": [
+        "testing"
+      ],
+      "role": "test"
+    },
+    "ling32_weights_test": {
+      "requires": [
+        "testing"
+      ],
+      "role": "test"
+    },
+    "ling32_cpu_logits": {
+      "requires": [
+        "testing"
+      ],
+      "role": "test"
+    },
+    "ling32_kernel_test": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_gpu_logits": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_spec_decode": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_mtp_logits": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_spec_verify": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_text_test": {
+      "requires": [
+        "testing"
+      ],
+      "role": "test"
+    },
+    "ling32_vision_test": {
+      "requires": [
+        "testing"
+      ],
+      "role": "test"
+    },
+    "ling32_vision_hip_test": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_quant_bench": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_lookup_test": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_wmma_experiment": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_phase_test": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_mla_wmma_bench": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_mla_bench": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_precision_eval": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_projection_probe": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_precision_selftest": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    },
+    "ling32_state_probe": {
+      "requires": [
+        "testing",
+        "hip"
+      ],
+      "role": "test"
+    }
+  },
+  "production_paths": {
+    "include": [
+      "**/*.cpp",
+      "**/*.h",
+      "**/*.hpp",
+      "**/*.hip",
+      "extension.*",
+      "models.lock.json"
+    ],
+    "exclude": [
+      "tests/",
+      "functional/",
+      "tools/",
+      "fixtures/"
+    ]
+  },
+  "vendored_paths": [],
+  "docs": {
+    "title": "Ling-3.2-air",
+    "inputs": "Single-file Q4_K_M GGUF (bailingmoe3, 42 + 1 layers)",
+    "guide": "docs/models/ling-3.2-air.md"
+  },
+  "tests": [
+    {
+      "target": "ling32_probe_test",
+      "ctest": "ling32_air\\.probe",
+      "check_pr": true,
+      "windows_build": true
+    },
+    {
+      "target": "ling32_kernel_test",
+      "ctest": "ling32_air\\.kernels",
+      "check_pr": false,
+      "windows_build": false
+    },
+    {
+      "target": "ling32_text_test",
+      "ctest": "ling32_air\\.text",
+      "check_pr": true,
+      "windows_build": true
+    },
+    {
+      "target": "ling32_vision_test",
+      "ctest": "ling32_air\\.vision",
+      "check_pr": true,
+      "windows_build": true
+    },
+    {
+      "target": "ling32_spec_verify",
+      "ctest": "ling32_air\\.spec_verify",
+      "check_pr": false,
+      "windows_build": false
+    },
+    {
+      "target": "ling32_lookup_test",
+      "ctest": "ling32_air\\.lookup",
+      "check_pr": false,
+      "windows_build": false
+    },
+    {
+      "target": "ling32_phase_test",
+      "ctest": "ling32_air\\.phase",
+      "check_pr": false,
+      "windows_build": false
+    }
+  ],
+  "test_labels": [
+    "ling32-air"
+  ],
+  "options": [
+    {
+      "name": "--ling-precision",
+      "type": "string",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Experimental Ling prefill precision policy: exact (default), dense-wmma-fp16, dense-fp16, dense-wmma-int8, expert-down-wmma, expert-down-fp16, combined-wmma-int8, dense-fp16-expert-down-fp16, selective-wmma, sensitive-projection-exact, sensitive-layer-exact, selective-fp16-v2, balanced-fp16"
+    },
+    {
+      "name": "--ling-dense-prefill",
+      "type": "string",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Override the dense prefill projection precision: exact, wmma-int8, wmma-fp16, selective (FP16 from 64 rows)"
+    },
+    {
+      "name": "--ling-expert-down",
+      "type": "string",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Override the routed expert down precision: exact, wmma-int8, wmma-fp16, selective (INT8 from 64 rows), selective-fp16 (FP16 from 64 rows)"
+    },
+    {
+      "name": "--ling-profile-dispatch",
+      "type": "boolean",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Time activation quantization/cast launches and record detailed dispatch counters for the experimental precision policy"
+    },
+    {
+      "name": "--ling-exact-classes",
+      "type": "string",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Comma-separated dense projection classes forced Exact under a dense WMMA policy: dense-ffn,kda-input,kda-gate,kda-output,mla-query,mla-kv,mla-gate,mla-output,shared-expert or all"
+    },
+    {
+      "name": "--ling-exact-layers",
+      "type": "string",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Dense WMMA layers forced Exact: comma-separated layer ids/ranges, first:K, last:K, or none"
+    },
+    {
+      "name": "--ling-expert-exact-layers",
+      "type": "string",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Expert-down WMMA layers forced Exact: comma-separated layer ids/ranges, first:K, last:K, or none"
+    },
+    {
+      "name": "--ling-selective-min-rows",
+      "type": "string",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Minimum prefill rows for a selective dense policy (default 64)"
+    },
+    {
+      "name": "--ling-expert-min-rows",
+      "type": "string",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Minimum prefill rows for a selective expert-down policy (default 64)"
+    },
+    {
+      "name": "--ling-expert-down-selective-fp16",
+      "type": "boolean",
+      "commands": [
+        "serve",
+        "prompt",
+        "bench"
+      ],
+      "providers": [
+        "ling32-air-q4"
+      ],
+      "help": "Use FP16 WMMA (instead of Phase 5A INT8 WMMA) for selective expert-down rows >= threshold"
+    }
+  ]
+}
