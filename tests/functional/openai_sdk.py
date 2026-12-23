@@ -58,6 +58,7 @@ from openai_count_tokens import check_openai_count_tokens
 from cache_depth import check_cache_depth
 from cache_stalls import check_cache_stalls
 from cache_rotation import check_cache_rotation
+from ling32_air import check_ling32_air
 from prefill_scheduling import check_prefill_scheduling
 
 
@@ -3095,6 +3096,9 @@ def main():
                 client, args.model, checks, chat_result, args.context),
             "system-injection": lambda: check_system_injection(
                 client, args.model, checks, chat_result),
+            "ling32-air": lambda: check_ling32_air(
+                client, args.model, checks, chat_result, args.vision,
+                args.speculative, args.context, args.server_log),
         }
         selected = ([name for name in suites if name not in ("tool-native-types", *NOT_IN_ALL)
                      and (name not in VISION or args.vision)]

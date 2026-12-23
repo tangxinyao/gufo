@@ -68,6 +68,16 @@
       "mode": "off",
       "vision": true
     },
+    "ling32-air/mtp": {
+      "model": "ling32-air",
+      "mode": "mtp",
+      "vision": true
+    },
+    "ling32-air/off": {
+      "model": "ling32-air",
+      "mode": "off",
+      "vision": true
+    },
     "nemochonk-nano/mtp": {
       "model": "nemochonk-nano",
       "mode": "mtp",
@@ -100,6 +110,30 @@
     }
   },
   "suites": {
+    "ling32-air": {
+      "covers": [
+        "framing",
+        "generation",
+        "tool-schemas",
+        "tools",
+        "vision"
+      ],
+      "uses": [
+        "tokenization",
+        "sampling",
+        "limits",
+        "scheduling",
+        "continuation",
+        "structured"
+      ],
+      "status": "active",
+      "configuration": "standard",
+      "vision_required": true,
+      "profiles": [
+        "ling32-air/off",
+        "ling32-air/mtp"
+      ]
+    },
     "logprobs": {
       "covers": [
         "sampling",
@@ -1755,6 +1789,24 @@
       "profiles": [
         "inkling-2-mini/off",
         "inkling-2-mini/dflash2"
+      ],
+      "affects": [
+        "*"
+      ],
+      "obligations": [],
+      "ignored": false
+    },
+    {
+      "id": "ling32-air-runtime",
+      "paths": [
+        "src/models/ling32_air/**",
+        "tools/models/ling32_air/**",
+        "tests/functional/ling32_air.py"
+      ],
+      "priority": 10,
+      "profiles": [
+        "ling32-air/off",
+        "ling32-air/mtp"
       ],
       "affects": [
         "*"

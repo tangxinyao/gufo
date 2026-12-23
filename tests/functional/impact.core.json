@@ -18,6 +18,7 @@
     "tokenization"
   ],
   "suites": {
+    "ling32-air": {"covers": ["framing", "generation", "tool-schemas", "tools", "vision"], "uses": ["tokenization", "sampling", "limits", "scheduling", "continuation", "structured"], "status": "active", "configuration": "standard", "vision_required": true, "profiles": ["ling32-air/off", "ling32-air/mtp"]},
     "logprobs": {"covers": ["sampling", "streaming"], "uses": ["tokenization", "framing", "limits", "scheduling", "continuation", "structured", "tool-schemas", "generation"], "status": "active", "configuration": "standard", "vision_required": false},
     "responses-logprobs": {"covers": ["sampling", "streaming"], "uses": ["tokenization", "framing", "limits", "scheduling", "continuation", "structured", "tool-schemas", "generation"], "status": "active", "configuration": "standard", "vision_required": false},
     "discovery": {"covers": ["discovery"], "uses": [], "status": "active", "configuration": "standard", "vision_required": false},

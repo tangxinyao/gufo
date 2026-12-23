@@ -37,6 +37,7 @@ import cache_persist
 from cache_growth import check_cache_growth
 from cache_depth import check_cache_depth
 from cache_rotation import check_cache_rotation, check_snapshot_budget, host_available_bytes
+from ling32_air import check_ling32_air, LONG_CONTEXT_RECORD
 from server_metrics import (COUNTERS, TYPES, PROMPT, GENERATED, PROCESSING,
                             CACHED, MAX_SEQUENCE, DRAFT_ROUNDS, DRAFTS, ACCEPTED, PROMPT_SECONDS,
                             GENERATED_SECONDS, KV_USAGE, assert_slots,
@@ -677,6 +678,242 @@ class FunctionalRunnerTest(unittest.TestCase):
         self.assertEqual({row["request_sha256"] for row in cohort},
                          {metrics.digest({"endpoint": "/v1/chat/completions", "body": body})
                           for body in requests[3:6]})
+
+    def run_ling32_air(self, speculative="mtp", vision=True, regression=None):
+        requests, count_calls, seen = [], [], set()
+
+        class Client:
+            def post(inner, path, cast_to, body):
+                self.assertEqual(path, "/chat/completions/input_tokens")
+                records = body["messages"][0]["content"].count(LONG_CONTEXT_RECORD)
+                count_calls.append(records)
+                return {"input_tokens": records * 20 + 120}
+
+        def chat_result(client, body, streaming=False):
+            requests.append((deepcopy(body), streaming))
+            model = body.get("model")
+            self.assertEqual(model, "ling32-fixture")
+            messages = body["messages"]
+            last = messages[-1]["content"]
+            extra = body.get("extra_body", {})
+            usage = {"prompt_tokens": 50, "cached_tokens": 0,
+                     "completion_tokens": 4, "draft_tokens": 0,
+                     "draft_tokens_accepted": 0,
+                     "gufo": {"prefill_tokens": 50, "draft_rounds": 0}}
+            result = {"text": "Paris", "reasoning": "", "tools": [],
+                      "finish": "stop", "usage": usage}
+            key = (json.dumps(messages, sort_keys=True), json.dumps(body.get("tools")))
+            if body.get("temperature", 0) != 0:
+                result["text"] = "sampled"
+                return result
+            if "Copy the following Python function" in last:
+                result["text"] = "def rolling_average(values, window):\n    pass\n"
+                usage["prompt_tokens"] = 200
+                usage["gufo"]["prefill_tokens"] = 200
+                if speculative != "off":
+                    usage["gufo"]["draft_rounds"] = 1
+                    usage["draft_tokens"] = 16
+                    usage["draft_tokens_accepted"] = 12
+                if key in seen:
+                    usage["cached_tokens"] = 200
+                    usage["gufo"]["prefill_tokens"] = 0
+                    usage["gufo"]["cache_restore_bytes"] = 1024
+                    usage["gufo"]["draft_rounds"] = 1 if speculative != "off" else 0
+                    usage["draft_tokens"] = 16 if speculative != "off" else 0
+                    usage["draft_tokens_accepted"] = 12 if speculative != "off" else 0
+                seen.add(key)
+            elif isinstance(last, list):
+                assert any(part.get("type") == "image_url" for part in last), body
+                result["text"] = "red"
+                usage["prompt_tokens"] = 32
+                usage["gufo"]["prefill_tokens"] = 32
+                if regression == "vision_short_prompt" and key not in seen:
+                    usage["prompt_tokens"] = 5
+                    usage["gufo"]["prefill_tokens"] = 5
+                if key in seen:
+                    usage["cached_tokens"] = 32
+                    usage["gufo"]["prefill_tokens"] = 0
+                    usage["gufo"]["cache_restore_bytes"] = 0 if regression == "vision_empty" else 1024
+                    if regression == "vision_partial":
+                        usage["cached_tokens"] = 28
+                        usage["gufo"]["prefill_tokens"] = 4
+                    if regression == "vision_uncached":
+                        usage["cached_tokens"] = 0
+                        usage["gufo"]["prefill_tokens"] = 32
+                seen.add(key)
+                if regression == "vision":
+                    result["text"] = "blue"
+            elif messages[0].get("role") == "system" and "LANTERN" in messages[0]["content"]:
+                records = messages[0]["content"].count(LONG_CONTEXT_RECORD)
+                total = records * 20 + 120
+                if regression == "long_tokens":
+                    total = 100
+                result["text"] = "LANTERN"
+                usage["prompt_tokens"] = total
+                usage["gufo"]["prefill_tokens"] = total
+                if speculative != "off":
+                    usage["gufo"]["draft_rounds"] = 1
+                    usage["draft_tokens"] = 4
+                    usage["draft_tokens_accepted"] = 2
+                if key in seen:
+                    if regression == "lost_draft":
+                        usage["gufo"]["draft_rounds"] = 0
+                        usage["draft_tokens"] = usage["draft_tokens_accepted"] = 0
+                    if regression == "changed_draft":
+                        usage["draft_tokens_accepted"] = 1
+                    tail = 8 if regression == "partial" else 0
+                    usage["cached_tokens"] = total - tail
+                    usage["gufo"]["prefill_tokens"] = tail
+                    usage["gufo"]["cache_restore_bytes"] = 0 if regression == "empty" else 1024
+                    if regression == "long":
+                        result["text"] = "WRONG"
+                seen.add(key)
+            elif body.get("tools"):
+                self.assertEqual(body["tool_choice"], "required")
+                self.assertIs(body["parallel_tool_calls"], False)
+                result["text"] = ""
+                result["finish"] = "tool_calls"
+                result["tools"] = [{"id": "call_1", "type": "function",
+                                    "function": {"name": "get_weather",
+                                                 "arguments": '{"city": "Paris"}'}}]
+                if regression == "tool":
+                    result["tools"][0]["function"]["name"] = "wrong"
+            elif body.get("reasoning_effort") == "high":
+                result["reasoning"] = "4 + 5 = 9"
+                result["text"] = "9"
+            elif "Count from 1 to 10" in last:
+                if speculative != "off":
+                    usage["gufo"]["draft_rounds"] = 2
+                    usage["draft_tokens"] = 6
+                    usage["draft_tokens_accepted"] = 2
+                else:
+                    usage["draft_tokens"] = 0
+                    usage["draft_tokens_accepted"] = 0
+                    if regression == "draft_off_tokens":
+                        usage["draft_tokens"] = 5
+                if regression == "draft":
+                    usage["gufo"]["draft_rounds"] = 0
+                if regression == "draft_tokens_zero":
+                    usage["draft_tokens"] = 0
+                    usage["draft_tokens_accepted"] = 0
+                if regression == "draft_accepted_high":
+                    usage["draft_tokens_accepted"] = 7
+                if regression == "draft_accepted_low":
+                    usage["draft_tokens_accepted"] = -1
+            elif "Name the capital" in last:
+                usage["prompt_tokens"] = 20
+                usage["gufo"]["prefill_tokens"] = 20
+                if key in seen:
+                    usage["cached_tokens"] = 16
+                    usage["gufo"]["prefill_tokens"] = 4
+                    if regression == "cache":
+                        result["text"] = "Lyon"
+                    if regression == "warm_uncached":
+                        usage["cached_tokens"] = 0
+                        usage["gufo"]["prefill_tokens"] = 20
+                    if regression == "warm_prefill":
+                        usage["cached_tokens"] = 16
+                        usage["gufo"]["prefill_tokens"] = 20
+                    if regression == "warm_sum":
+                        usage["cached_tokens"] = 16
+                        usage["gufo"]["prefill_tokens"] = 2
+                seen.add(key)
+            if regression == "text_zero" and last == "The capital of France is":
+                usage["prompt_tokens"] = 0
+                usage["gufo"]["prefill_tokens"] = 0
+            return result
+
+        checks = {}
+        with contextlib.redirect_stderr(io.StringIO()):
+            check_ling32_air(Client(), "ling32-fixture", checks, chat_result,
+                             vision=vision, speculative=speculative, context=2048)
+        return requests, checks, count_calls
+
+    def test_ling32_air_suite_pins_minimal_requests(self):
+        requests, checks, count_calls = self.run_ling32_air()
+        self.assertEqual(list(checks), [
+            "ling32_text", "ling32_cache_cold", "ling32_cache_warm",
+            "ling32_long_context", "ling32_long_context_replay",
+            "ling32_thinking", "ling32_tools", "ling32_speculative",
+            "ling32_lookup_copy", "ling32_lookup_replay",
+            "ling32_sampling_fallback", "ling32_vision", "ling32_vision_replay"])
+        self.assertEqual(len(requests), 13)
+        self.assertTrue(all(body["model"] == "ling32-fixture" for body, _ in requests))
+        # cache pair repeats the same history, second request streams.
+        self.assertEqual(requests[1][0]["messages"], requests[2][0]["messages"])
+        self.assertIs(requests[1][1], False)
+        self.assertIs(requests[2][1], True)
+        # long context is sized from count-tokens to just cross the floor.
+        self.assertGreaterEqual(count_calls[0], 0)
+        self.assertGreaterEqual(checks["ling32_long_context"]["usage"]["prompt_tokens"], 1024)
+        self.assertEqual(requests[3][0]["messages"][0]["content"].count(
+            LONG_CONTEXT_RECORD), checks["ling32_long_context"]["usage"]["prompt_tokens"] // 20 - 6)
+        self.assertEqual(requests[4][0]["messages"][0]["content"],
+                         requests[3][0]["messages"][0]["content"])
+        # thinking and tools are one request each.
+        self.assertEqual(requests[5][0]["reasoning_effort"], "high")
+        self.assertEqual(requests[6][0]["tool_choice"], "required")
+        self.assertEqual(requests[6][0]["tools"][0]["function"]["name"], "get_weather")
+        # speculative request records draft work.
+        self.assertEqual(requests[7][0]["max_completion_tokens"], 16)
+        self.assertIn("Copy the following Python function", requests[8][0]["messages"][0]["content"])
+        self.assertEqual(requests[9][0]["messages"], requests[8][0]["messages"])
+        self.assertEqual(requests[10][0]["temperature"], 0.7)
+        self.assertTrue(requests[11][0]["messages"][0]["content"][0]["type"] == "image_url")
+        self.assertIs(requests[12][1], True)
+
+    def test_ling32_air_suite_accepts_ar_and_text_only_modes(self):
+        requests, checks, _ = self.run_ling32_air(speculative="off", vision=False)
+        self.assertEqual(len(requests), 11)
+        self.assertEqual(checks["ling32_speculative"]["usage"]["gufo"]["draft_rounds"], 0)
+        self.assertEqual(checks["ling32_lookup_copy"]["usage"]["draft_tokens"], 0)
+        self.assertNotIn("ling32_vision", checks)
+
+    def test_ling32_air_suite_rejects_regressions(self):
+        for regression in ("cache", "long", "partial", "empty", "tool", "vision", "draft",
+                           "vision_partial", "vision_empty", "lost_draft", "changed_draft"):
+            with self.subTest(regression=regression), self.assertRaises(AssertionError):
+                self.run_ling32_air(regression=regression)
+
+    # Independent negative tests for Ling usage accounting. Each drives one
+    # accounting invariant in check_ling32_air past its bound and confirms the
+    # suite rejects it, so a weakened assertion is caught on its own.
+    def assert_ling32_air_accounting_rejected(self, regression, **kwargs):
+        with self.assertRaises(AssertionError):
+            self.run_ling32_air(regression=regression, **kwargs)
+
+    def test_ling32_air_warm_cache_rejects_uncached_replay(self):
+        self.assert_ling32_air_accounting_rejected("warm_uncached")
+
+    def test_ling32_air_warm_cache_rejects_full_prefill(self):
+        self.assert_ling32_air_accounting_rejected("warm_prefill")
+
+    def test_ling32_air_warm_cache_rejects_unbalanced_tokens(self):
+        self.assert_ling32_air_accounting_rejected("warm_sum")
+
+    def test_ling32_air_speculative_rejects_zero_draft_tokens(self):
+        self.assert_ling32_air_accounting_rejected("draft_tokens_zero")
+
+    def test_ling32_air_speculative_rejects_excess_accepted_tokens(self):
+        self.assert_ling32_air_accounting_rejected("draft_accepted_high")
+
+    def test_ling32_air_speculative_rejects_negative_accepted_tokens(self):
+        self.assert_ling32_air_accounting_rejected("draft_accepted_low")
+
+    def test_ling32_air_ar_rejects_nonzero_draft_tokens(self):
+        self.assert_ling32_air_accounting_rejected("draft_off_tokens", speculative="off")
+
+    def test_ling32_air_vision_rejects_uncached_replay(self):
+        self.assert_ling32_air_accounting_rejected("vision_uncached")
+
+    def test_ling32_air_vision_rejects_short_prompt(self):
+        self.assert_ling32_air_accounting_rejected("vision_short_prompt")
+
+    def test_ling32_air_long_context_rejects_short_prompt(self):
+        self.assert_ling32_air_accounting_rejected("long_tokens")
+
+    def test_ling32_air_text_rejects_zero_prompt_tokens(self):
+        self.assert_ling32_air_accounting_rejected("text_zero")
 
     def test_cache_depth_single_slot_keeps_branch_admission_order(self):
         requests, checks = self.run_cache_depth(concurrency=1)

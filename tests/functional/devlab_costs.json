@@ -165,6 +165,13 @@
         "tool-type-unions": 3.9
       }
     },
+    "ling32-air": {
+      "load_s": 78,
+      "warm_load_s": 35,
+      "suites": {
+        "ling32-air": 14.1
+      }
+    },
     "qwen-image-turbo": {
       "suites": {
         "image-smoke": 90

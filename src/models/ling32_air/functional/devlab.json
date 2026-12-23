@@ -1,0 +1,13 @@
+{
+  "rules": [
+    {
+      "id": "ling32-air-private",
+      "priority": 20,
+      "paths": [
+        "src/models/ling32_air/**",
+        "tools/models/ling32_air/**"
+      ],
+      "owners": []
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "profiles": {
+    "ling32-air/off": {
+      "model": "ling32-air",
+      "mode": "off",
+      "vision": true
+    },
+    "ling32-air/mtp": {
+      "model": "ling32-air",
+      "mode": "mtp",
+      "vision": true
+    }
+  },
+  "rules": [
+    {
+      "id": "ling32-air-runtime",
+      "paths": [
+        "src/models/ling32_air/**",
+        "tools/models/ling32_air/**",
+        "tests/functional/ling32_air.py"
+      ],
+      "priority": 10,
+      "profiles": [
+        "ling32-air/off",
+        "ling32-air/mtp"
+      ],
+      "affects": [
+        "*"
+      ],
+      "obligations": [],
+      "ignored": false
+    }
+  ]
+}
