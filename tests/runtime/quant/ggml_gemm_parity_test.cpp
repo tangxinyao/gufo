@@ -238,6 +238,35 @@ int main() {
         c.name);
   }
 
+  // Q5_0: exercise both halves of the high-bit mask and a second block
+  // with a different scale. All products are exactly representable.
+  {
+    constexpr auto type = gufo::core::GgmlType::kQ5_0;
+    std::uint8_t packed[44]{};
+    packed[1] = 0x3c;  // d = 1
+    packed[2] = 1;     // high bit for weight 0
+    packed[5] = 0x80;  // high bit for weight 31
+    packed[6] = 0x53;
+    packed[21] = 0x70;
+    packed[23] = 0x40;  // d = 2
+    std::vector<float> x(64, 1.0F), expected(64, -16.0F), actual(64);
+    expected[0] = 3;
+    expected[16] = -11;
+    expected[31] = 7;
+    for (std::size_t i = 32; i < 64; ++i) {
+      expected[i] = -32;
+      x[i] = 2;
+    }
+    gufo::quant::Dequantize(type, packed, actual.data(), 64);
+    if (!gufo::quant::IsSupported(type) || actual != expected ||
+        gufo::quant::Dot(type, packed, x, 32) != -465.0F ||
+        gufo::quant::Dot(type, packed, x, 64) != -2513.0F) {
+      std::puts("Q5_0 block dispatch: FAIL");
+      return 1;
+    }
+    std::puts("Q5_0 block dispatch: PASS");
+  }
+
   // (3) F32 / F16 / BF16.
   {
     const std::size_t k = 64;
