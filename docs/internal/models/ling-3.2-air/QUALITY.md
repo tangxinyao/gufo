@@ -19,6 +19,16 @@ tests consistency, not agreement with an independent model implementation.
    recomputed tokens, cancellation, branch changes and the next response.
    A matching final string alone cannot establish cache correctness.
 
+## Independent comparisons
+
+Historical December 2026 checks used the same single-file GGUF and fixed
+IDs in Gufo and llama.cpp. Greedy top-1 matched on two trunk prompts (5 and
+10 positions) and five MTP rows. Mean KL was 0.0059–0.0073 on the trunk and
+0.142 on MTP. The small sample and higher draft KL do not establish
+long-generation or sampling equivalence. For the MTP comparison both
+implementations consume the same target hidden rows shifted by one token.
+See the [oracle instructions](../../../../tools/models/ling32_air/README.md).
+
 ## Known limits
 
 Historical runs on gfx1151 in December 2026 passed focused Exact cache and

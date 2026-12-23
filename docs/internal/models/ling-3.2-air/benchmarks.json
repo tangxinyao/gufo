@@ -5,6 +5,7 @@
     "name": "Ling-3.2-air",
     "short": "Ling 3.2 Air",
     "category": "llm",
+    "class": "large-moe",
     "summary": "Ling-3.2-air (bailingmoe3, 124B/5.5B active) Q4_K_M single-file GGUF served by the Gufo TextModelRunner; MTP drafting is built into the GGUF.",
     "format": "Q4_K_M GGUF (single file, 71.72 GiB, Q4_K/Q6_K/F32/Q5_0)",
     "max_context": 262144,

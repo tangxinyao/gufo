@@ -1,37 +1,20 @@
 # Ling-3.2-air forward-pass spec
 
-The resident path runs up to 512 prompt rows through each layer in production
-(64-row verified/recorded boundary and exact dense-projection slices). MLA
-attention shares each staged KV tile across multiple heads in LDS; prefill and
-verification use head-grouped exact kernels with the original scalar dot and
-online-softmax order (`Heads=32` for rows >= 8, `Heads=16` for 2..7 rows).
-Single-row decode at position >= 63 uses a three-kernel exact path: parallel
-per-key scores, parallel prefix-maximum factors encoding the original
-branch/expf operand, and dimension-parallel value accumulation with the
-identical branch and sum recurrence, byte-identical to the scalar kernel; the
-value phase double-buffers its 32-key V/factor tile. Single-row exact
-projections fuse matrices that share an activation (KDA q/k/v/f/beta/g_a, MLA
-q/kv_a/gate) and generate gate/up SwiGLU directly; KDA recurrence reads its
-F32 `ssm_dt` and `ssm_a` device weights without per-layer D2D copies, and
-per-head RMSNorm+gate is fused. The isolated Mode D experiment selects Q8_1+INT8 WMMA for prompt
-prefill (matching scalar Q8_1 for width-1 tails) while keeping committed
-decode, MTP verification/correction and lookup verification exact FP32;
-production remains the exact path. Q4_K/Q6_K batched projections use the
-shared Qwen exact FP32-activation small-batch kernel (eight-row groups, with
-Q6_K sixteen-row LogicalLanes groups for M>=16). MoE routes are compacted on
-device into expert tile groups of up to eight routes; grouped MoE projections
-stage activations in LDS and share gate/up decoding; the F32 router and MLA
-per-head matrices reuse one weight row across token rows. KDA applies
-convolution and F32 recurrence in token order. MLA writes the block's KV rows
-but reads only through each query's absolute position. All batched kernels
-preserve the scalar path's arithmetic order and byte-identical hidden/logits.
-Single-row, streamed and unimplemented-format fallbacks remain available. MTP
-neural drafting starts with a single cautious draft, requires sustained high
-acceptance to grow, buffers committed rows lazily during backoff, flushes them
-through one batched MTP KV pass before a probe or cache snapshot, and uses
-depth-scaled backoff steps while Prompt Lookup stays eligible. Isolated
-deterministic split-KV and WMMA/FP16 experiments exist outside the production
-default; the production path remains Exact FP32.
+The resident Exact path processes up to 512 prompt rows at a time. It
+applies KDA convolution and FP32 recurrence in token order. MLA writes a
+block of KV rows but reads only through each query's absolute position.
+A change in floating-point reduction order can affect later routing; test
+numerical agreement separately from cache and rollback consistency.
+
+The seven trunk MLA layers retain 512 latent values and 64 rotary values per
+token in FP32: `7 × (512 + 64) × 4 = 16,128` bytes per token. At 131,072
+tokens that is 2,016 MiB, excluding KDA, draft state, scratch and snapshots.
+KDA checkpoints use 8 MiB shards so the cache needn't allocate one contiguous
+backing range for the entire recurrent state.
+
+Neural drafting starts with one proposal. During backoff the backend can
+still use prompt lookup. Before a neural probe or snapshot it catches up the
+MTP KV state using committed rows.
 
 During verification the model records KDA projected operands for up to 64 rows
 and keeps the last verification logits rows in a per-session device buffer.
@@ -43,8 +26,10 @@ host. MTP catch-up runs the anchor and accepted rows through the MTP layer in
 one batched KV-only pass. The last target hidden state and logits must describe
 the committed frontier, not the proposal.
 
-Forward-pass reference for re-implementing `bailingmoe3` in Gufo. Primary
-sources, with `file:line` cites:
+## Reference implementations
+
+These sources describe `bailingmoe3`; line numbers below refer to the
+versions used during development, not necessarily their latest revisions.
 
 - llama.cpp `src/models/bailingmoe3.cpp` (tensors, KDA/MLA/MoE/MTP graph).
 - llama.cpp `src/models/delta-net-base.cpp` and
@@ -55,7 +40,7 @@ sources, with `file:line` cites:
 
 Marking: **[F]** = read from code; **[I]** = inferred; **[U]** = unverified.
 
-## 0. Headline [F]
+## Architecture [F]
 
 | item | value |
 |---|---|
@@ -73,8 +58,9 @@ KDA recurrent state `S` and conv history are **F32** in llama.cpp
 layers × 128×128×32 = 73.4 MB). YaRN comes from the top-level `rope_scaling`
 in `config.json`: `{rope_type:"yarn", factor:4.0,
 original_max_position_embeddings:262144, partial_rotary_factor:0.5,
-rope_theta:6000000}`; top-level `max_position_embeddings:1048576`. RoPE applies
-only to the 7 MLA layers + MTP (the KDA layers take no position input).
+rope_theta:6000000}`. The HF configuration lists 1,048,576 positions; the
+tested GGUF declares a 262,144-token context. Neither is a measured recall
+limit. RoPE applies only to the seven MLA layers and MTP.
 
 ## 1. KDA recurrence (35 layers) [F]
 

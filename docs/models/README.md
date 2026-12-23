@@ -97,6 +97,7 @@ On Gorgon Halo, DeepSeek V4.1 Flash `UD-Q2_K_XL` peaks at 156 GiB. The
 | Model | Class | Weights / supported inputs | Guide |
 | --- | --- | --- | --- |
 | DeepSeek V4.1 Flash | Frontier | Flash 1214 UD-IQ2_XXS or UD-Q2_K_XL GGUF, streamed experts; text and images | [Usage](deepseek-v4.1-flash.md) |
+| Ling-3.2-air | Large MoE | Single-file Q4_K_M GGUF (bailingmoe3, 42 + 1 layers) | [Usage](ling-3.2-air.md) |
 | NemoChonk Nano 95B-A7B | Large MoE | Sharded UD-Q4_K_XL GGUF + MTP Q8_0 sidecar + BF16 mmproj; text/images | [Usage](nemochonk-nano.md) |
 | Qwen3.8 Flash-Next | Large MoE | Sharded Q4 GGUF; text/images | [Usage and modes](qwen3.8-flash-next.md) |
 | Qwen3.8 27B | Medium dense | Q4/Q8 GGUF; text/images | [Usage and modes](qwen3.8-27b.md) |
@@ -109,7 +110,6 @@ On Gorgon Halo, DeepSeek V4.1 Flash `UD-Q2_K_XL` peaks at 156 GiB. The
 | MiniMax H3 FL2VA | Studio | Pinned safetensors; text to audiovisual output | [Presets and usage](minimax-h3.md) |
 | Qwen-Image-2.1 | Studio | BF16 safetensors; generation and image editing | [Usage](qwen-image-2.1.md) |
 | YuE2 3B | Studio | BF16 safetensors and an FP32 Oobleck decoder; style and lyrics to a 48 kHz stereo song with an ABC score | [Usage](yue2.md) |
-| Ling-3.2-air | Other | Single-file Q4_K_M GGUF (bailingmoe3, 42 + 1 layers) | [Usage](ling-3.2-air.md) |
 | Loom packages | Other | loom-fun packages: GGUF models on AMD Loom kernels | [Usage](loom.md) |
 <!-- END GENERATED MODEL TABLE -->
 
